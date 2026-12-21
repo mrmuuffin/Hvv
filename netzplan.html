@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>HVV Netzbau</title>
+<meta name="claude:search" content="Ein Aufbau- und Betriebsspiel für das Hamburger Schnellbahnnetz auf einem schematischen Netzplan. Man sieht U- und S-Bahn-Züge im Zeitraffer fahren, ändert Takte, zeichnet neue Linien mit dem Finger und beobachtet Fahrgastströme, Auslastung, Reisezeiten und Kosten. Eine Verkehrssimulation und Netzplan-Sandbox ähnlich wie Mini Metro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1318);--ink:light-dark(#15191e,#eef1f4);--mut:light-dark(#5d6670,#9aa4ae);--pan:light-dark(#f3f4f6,#171d24);--line:light-dark(#d9dde2,#2a323c);--acc:#e2001a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg);border-radius:10px;cursor:pointer;font-weight:600}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#top{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-size:20px;font-weight:700;margin-right:auto;line-height:1.05}
+.brand b{color:var(--acc)}
+.clock{display:flex;flex-direction:column;align-items:flex-end;line-height:1}
+#clk{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+#phase{font-size:13px;color:var(--mut)}
+.spd{display:flex;gap:4px}
+.spd button{padding:0 10px;min-width:44px}
+#map{position:relative;overflow:hidden;touch-action:none}
+#cv{width:100%;height:100%;display:block}
+#hint{position:absolute;left:12px;right:12px;top:10px;padding:8px 12px;border-radius:10px;background:var(--acc);color:#fff;font-weight:600;display:none}
+.zoom{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:44px;padding:0;font-size:20px}
+#pan{height:42dvh;display:flex;flex-direction:column;border-top:1px solid var(--line);background:var(--pan)}
+#pan.min{height:auto}#pan.min #body{display:none}
+#tabs{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}
+#tabs button{flex:1;padding:0 6px}
+#tabs .fold{flex:none;width:44px}
+#body{overflow-y:auto;padding:12px;flex:1}
+@media(min-width:900px){#app{grid-template-columns:minmax(0,1fr) 390px;grid-template-rows:auto minmax(0,1fr)}#top{grid-column:1/3}#pan{height:auto;border-top:0;border-left:1px solid var(--line)}#tabs .fold{display:none}}
+.note{font-size:13px;color:var(--mut);margin:12px 0 0}
+.row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.bd{display:inline-grid;place-items:center;min-width:40px;height:28px;padding:0 6px;border-radius:5px;color:#fff;font-weight:700}
+.bd.U{border-radius:5px}.bd.S{border-radius:14px}
+.ends{flex:1 1 140px;font-size:15px}
+.ends small{display:block;color:var(--mut);font-size:13px}
+.tk{display:flex;align-items:center;gap:4px;font-size:14px}
+.tk button{min-width:36px;padding:0 6px;min-height:36px}
+.tk span{min-width:62px;text-align:center;font-variant-numeric:tabular-nums}
+.off{opacity:.45}
+h3{margin:14px 0 6px;font-size:17px}
+.kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi div{background:var(--bg);border-radius:10px;padding:10px}
+.kpi b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi small{color:var(--mut);font-size:13px}
+.bar{display:grid;grid-template-columns:auto minmax(0,1fr) 48px;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.bar i{display:block;height:12px;border-radius:6px}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.q{background:var(--bg);border-radius:10px;padding:8px 12px;margin:6px 0;font-size:15px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.path{font-size:15px;margin:8px 0}
+input[type=text]{width:100%;min-height:44px;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+</style>
+<div id="app">
+<header id="top">
+  <div class="brand"><b>HVV</b> Netzbau</div>
+  <a href="index.html" style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;font-weight:600;color:inherit;text-decoration:none">Karte</a>
+  <div class="spd" id="spd"></div>
+  <button id="heat">Auslastung</button>
+  <div class="clock"><span id="clk">07:30</span><small id="phase"></small></div>
+</header>
+<main id="map">
+  <canvas id="cv" aria-label="Schematischer Netzplan"></canvas>
+  <div id="hint"></div>
+  <div class="zoom"><button data-z="1" aria-label="Hineinzoomen">+</button><button data-z="-1" aria-label="Herauszoomen">−</button><button data-z="0" aria-label="Ganzes Netz">⤢</button></div>
+</main>
+<aside id="pan">
+  <nav id="tabs"></nav>
+  <div id="body"></div>
+</aside>
+</div>
+<script>
+{
+// SIM-START
+const BASE=[
+['hbf','Hauptbahnhof',0,0,5,60],['jfs','Jungfernstieg',-0.9,-0.1,3,70],['ste','Stephansplatz',-1.4,-0.8,5,25],
+['dam','Dammtor',-1.1,-1.3,6,35],['rat','Rathaus',-0.7,0.2,2,45],['roe','Rödingsmarkt',-1.3,0.4,2,20],
+['bau','Baumwall',-1.9,0.6,3,15],['lan','Landungsbrücken',-2.8,0.6,8,12],['spa','St. Pauli',-3,-0.1,12,10],
+['fel','Feldstraße',-2.6,-0.7,12,8],['stn','Sternschanze',-2.5,-1.4,14,10],['sch','Schlump',-2.6,-2.2,14,8],
+['hoh','Hoheluftbrücke',-2.3,-3,18,6],['kel','Kellinghusenstraße',-1.3,-3.6,18,8],['ohl','Ohlsdorf',0.6,-6.6,15,6],
+['bar','Barmbek',2.4,-3.4,22,12],['mun','Mundsburg',1.6,-2.2,20,8],['lue','Lübecker Straße',1.6,-0.8,14,10],
+['ber','Berliner Tor',1,0.1,10,25],['has','Hasselbrook',2.9,-1.2,16,5],['wbm','Wandsbek Markt',4.6,-1.6,25,15],
+['wbg','Wandsbek-Gartenstadt',5.2,-3.3,15,3],['far','Farmsen',7.2,-4.6,20,5],['vol','Volksdorf',11,-7,14,3],
+['gro','Großhansdorf',16,-6.5,8,1],['lgm','Langenhorn Markt',-0.4,-10,20,4],['nor','Norderstedt Mitte',-2.2,-14,30,12],
+['nin','Niendorf Nord',-6.2,-8,18,3],['hag','Hagenbecks Tierpark',-4.9,-4.3,16,4],['ost','Osterstraße',-3.8,-3.2,22,6],
+['hor','Horner Rennbahn',4.2,0.8,16,3],['bil','Billstedt',6.6,1,30,8],['mue','Mümmelmannsberg',8.6,1.6,20,2],
+['ueb','Überseequartier',-0.3,1.3,6,20],['hcu','HafenCity Universität',0.6,1.6,5,10],['elb','Elbbrücken',1.9,2.1,3,8],
+['alt','Altona',-5.6,0.4,20,25],['hol','Holstenstraße',-4.6,-0.9,18,6],['die','Diebsteich',-5.6,-1.2,10,8],
+['oth','Othmarschen',-7.6,0.6,12,10],['bla','Blankenese',-12.5,1.6,14,3],['wed','Wedel',-17.5,1.8,30,8],
+['ega','Elbgaustraße',-8.2,-3.4,22,3],['eid','Eidelstedt',-7.2,-4.4,20,6],['pin','Pinneberg',-13,-10,40,10],
+['ved','Veddel',1.6,2.6,6,6],['wil','Wilhelmsburg',1.2,5.2,25,6],['hbg','Harburg',1,9,12,10],
+['hra','Harburg Rathaus',0.3,9.6,20,15],['neu','Neugraben',-8,10.5,28,5],['bux','Buxtehude',-18,11.5,35,10],
+['sta','Stade',-27,6,40,15],['brg','Bergedorf',14.5,4.5,35,15],['aum','Aumühle',21,2.5,8,1],
+['pop','Poppenbüttel',5.6,-10.2,25,6],['flu','Flughafen',-0.9,-8.3,2,20]];
+const LINES=[
+{id:'U1',c:'#0068b4',t:'U',h:[5,10],s:'nor lgm ohl kel ste jfs hbf lue wbm wbg far vol gro'},
+{id:'U2',c:'#e2001a',t:'U',h:[5,10],s:'nin hag ost sch jfs hbf ber hor bil mue'},
+{id:'U3',c:'#f5c800',t:'U',h:[5,10],s:'bar mun lue ber hbf rat roe bau lan spa fel stn sch hoh kel bar'},
+{id:'U4',c:'#00939a',t:'U',h:[10,10],s:'elb hcu ueb jfs hbf ber hor bil'},
+{id:'S1',c:'#2ea043',t:'S',h:[5,10],s:'wed bla oth alt lan jfs hbf ber has bar ohl pop'},
+{id:'S1F',lb:'S1',c:'#2ea043',t:'S',h:[10,10],s:'ohl flu'},
+{id:'S2',c:'#b51143',t:'S',h:[10,20],s:'alt hol stn dam hbf ber brg aum'},
+{id:'S3',c:'#6a2c91',t:'S',h:[10,10],s:'pin eid die alt lan jfs hbf ved wil hbg hra neu bux sta'},
+{id:'S5',c:'#00a0e0',t:'S',h:[10,20],s:'ega eid die hol stn dam hbf ved wil hbg hra neu bux'}];
+// Wege pro Stunde: A = Hinweg (Wohnen → Arbeit), B = Rückweg
+const A=[0,0,0,0,.005,.02,.05,.09,.07,.04,.03,.03,.03,.03,.025,.025,.02,.02,.015,.015,.01,.008,.005,.002];
+const B=[.002,0,0,0,0,.002,.005,.01,.015,.015,.02,.025,.03,.03,.035,.05,.07,.07,.05,.035,.025,.015,.01,.005];
+const CAP={U:600,S:1200},DEM=2.2,FARE=1.55,KMC={U:20,S:28};
+const S={st:[],ln:[],ix:{},t:450,day:1,spd:1,heat:false,res:null};
+const hvz=h=>(h>=6&&h<9)||(h>=15&&h<19);
+const hw=(L,h)=>h<4?0:(hvz(h)?L.h[0]:L.h[1]);
+const km=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const tt=(L,a,b)=>{const d=km(a,b);return L.t==='S'?0.7+0.85*d:0.6+1.15*d};
+const snap=v=>Math.round(v*4)/4;
+function schem(x,y){const r=Math.hypot(x,y);if(!r)return[0,0];const f=r<=3?r*1.4:4.2+(r-3)*0.55;return[snap(x/r*f),snap(y/r*f)]}
+function unschem(sx,sy){const r=Math.hypot(sx,sy);if(!r)return[0,0];const f=r<=4.2?r/1.4:3+(r-4.2)/0.55;return[sx/r*f,sy/r*f]}
+function reindex(){S.ix={};S.st.forEach((s,i)=>S.ix[s.id]=i)}
+function compute(h){
+  const st=S.st,n=st.length,act=S.ln.filter(L=>L.on&&L.s.length>1&&hw(L,h)>0);
+  S.ln.forEach(L=>{L._r=null;L._v=null;L._h=0});
+  const nodes=[],atSt=st.map(()=>[]);
+  act.forEach((L,li)=>{
+    L._n=L.s.map((id,k)=>{const si=S.ix[id],ni=nodes.length;nodes.push({li,k,si});atSt[si].push(ni);return ni});
+    L._tt=L.s.slice(1).map((id,k)=>tt(L,st[S.ix[L.s[k]]],st[S.ix[id]]));
+    L._T=[0];L._tt.forEach(x=>L._T.push(L._T[L._T.length-1]+x));
+    L._h=hw(L,h);
+  });
+  const N=nodes.length,D=new Float64Array(N),P=new Int32Array(N),V=new Uint8Array(N);
+  const ld=act.map(L=>({f:new Float64Array(L.s.length),b:new Float64Array(L.s.length)}));
+  const board=new Float64Array(n),tJ=new Float64Array(n).fill(Infinity),cJ=new Float64Array(n);
+  const a=A[h],b=B[h],hb=st[S.ix.hbf],jf=S.ix.jfs;
+  const prod=st.map(s=>(s.p*a+s.j*b)*1000*DEM);
+  const attr=st.map(s=>s.j*a+s.p*b+0.15*(s.p+s.j)*(a+b));
+  const rel=(u,v,c)=>{if(D[u]+c<D[v]){D[v]=D[u]+c;P[v]=u}};
+  let tot=0,all=0,pkm=0;const w=new Float64Array(n);
+  for(let o=0;o<n;o++){
+    let sw=0;
+    for(let d=0;d<n;d++){w[d]=0;if(d===o)continue;w[d]=attr[d]*Math.exp(-Math.max(.6,km(st[o],st[d]))/7);sw+=w[d]}
+    if(sw<=0)continue;
+    const served=atSt[o].length>0;
+    if(served){
+      D.fill(Infinity);P.fill(-1);V.fill(0);
+      for(const ni of atSt[o])D[ni]=act[nodes[ni].li]._h/2;
+      for(;;){
+        let u=-1,m=Infinity;for(let i=0;i<N;i++)if(!V[i]&&D[i]<m){m=D[i];u=i}
+        if(u<0)break;V[u]=1;const nd=nodes[u],L=act[nd.li];
+        if(nd.k+1<L.s.length)rel(u,L._n[nd.k+1],L._tt[nd.k]);
+        if(nd.k>0)rel(u,L._n[nd.k-1],L._tt[nd.k-1]);
+        for(const x of atSt[nd.si])if(nodes[x].li!==nd.li)rel(u,x,3+act[nodes[x].li]._h/2);
+      }
+    }
+    for(let d=0;d<n;d++){
+      if(!w[d])continue;
+      const trips=prod[o]*w[d]/sw;all+=trips;
+      const dd=km(st[o],st[d]),tCar=7+dd*2.2+(km(st[d],hb)<3?7:2);
+      let best=-1,bc=Infinity;
+      if(served)for(const ni of atSt[d])if(D[ni]<bc){bc=D[ni];best=ni}
+      if(d===jf){tJ[o]=best<0?Infinity:bc+6;cJ[o]=tCar}
+      if(best<0)continue;
+      const v=trips/(1+Math.exp((bc+6-tCar)/6+.4));
+      if(v<0.5)continue;
+      tot+=v;pkm+=v*dd;board[o]+=v;
+      let u=best;
+      while(P[u]>=0){const p=P[u],x=nodes[p],y=nodes[u];
+        if(x.li===y.li){if(y.k>x.k)ld[x.li].f[x.k]+=v;else ld[x.li].b[y.k]+=v}else board[y.si]+=v;
+        u=p}
+    }
+  }
+  // Parallel fahrende Linien teilen sich die Fahrgäste nach Takt
+  const grp={};
+  act.forEach((L,li)=>{for(let k=0;k<L.s.length-1;k++){
+    (grp[L.s[k]+'>'+L.s[k+1]]=grp[L.s[k]+'>'+L.s[k+1]]||[]).push([li,k,'f']);
+    (grp[L.s[k+1]+'>'+L.s[k]]=grp[L.s[k+1]+'>'+L.s[k]]||[]).push([li,k,'b'])}});
+  Object.values(grp).forEach(g=>{if(g.length<2)return;let sum=0,fr=0;
+    g.forEach(([li,k,d])=>{sum+=ld[li][d][k];fr+=60/act[li]._h});
+    g.forEach(([li,k,d])=>{ld[li][d][k]=sum*(60/act[li]._h)/fr})});
+  const segs=[];let cost=0;const dens={};
+  act.forEach((L,li)=>{
+    const cap=60/L._h*CAP[L.t];L._r=[];L._v=[];let len=0;
+    for(let k=0;k<L.s.length-1;k++){
+      const v=Math.max(ld[li].f[k],ld[li].b[k]);L._v.push(v);L._r.push(v/cap);
+      segs.push({L,k,v,r:v/cap});len+=km(st[S.ix[L.s[k]]],st[S.ix[L.s[k+1]]]);
+      const key=pk(L.s[k],L.s[k+1]);dens[key]=(dens[key]||0)+60/L._h;
+    }
+    cost+=2*60/L._h*len*KMC[L.t];
+  });
+  return {h,tot,all,pkm,board,tJ,cJ,segs,cost,rev:tot*FARE,dens};
+}
+const pk=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+// SIM-END
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PAL=['#f08a00','#8a5a2b','#d6338f','#56701a','#3b4cc0','#444c56'];
+const ART={tunnel:['Tunnel',280,90],hoch:['Hochbahn',110,40],eben:['ebenerdig',45,15]};
+const cv=$('cv'),cx=cv.getContext('2d');
+let W=0,H=0,DPR=1,view={x:0,y:-1,z:40},tab='lines',sel=null,build=null,layout=false,pos={},over={},custom={st:[],ln:[]},lastH=-1,ver=0;
+
+function setup(d){
+  pos=d.pos||{};over=d.over||{};custom=d.custom||{st:[],ln:[]};
+  if(d.t!=null)S.t=d.t;if(d.day)S.day=d.day;if(d.spd!=null)S.spd=d.spd;S.heat=!!d.heat;if(d.view)view=d.view;
+  S.st=BASE.map(([id,n,x,y,p,j])=>({id,n,x,y,p,j}));
+  custom.st.forEach(s=>S.st.push({...s,c:1}));
+  S.st.forEach(s=>{const q=pos[s.id]||(s.c?[s.sx,s.sy]:schem(s.x,s.y));s.sx=q[0];s.sy=q[1]});
+  S.ln=LINES.map(L=>({...L,s:L.s.split(' '),h:[...L.h],on:true}));
+  custom.ln.forEach(L=>S.ln.push({...L,s:[...L.s],h:[...L.h],c2:1}));
+  S.ln.forEach(L=>{const o=over[L.id];if(o){L.h=[...o.h];L.on=o.on}});
+  reindex();
+}
+function state(){
+  S.ln.forEach(L=>{if(!L.c2)over[L.id]={h:L.h,on:L.on}});
+  custom.ln=S.ln.filter(L=>L.c2).map(({id,c,t,h,s,on,art})=>({id,c,t,h,s,on,art}));
+  custom.st=S.st.filter(s=>s.c).map(({id,n,x,y,p,j,sx,sy})=>({id,n,x,y,p,j,sx,sy}));
+  return {pos,over,custom,t:S.t,day:S.day,spd:S.spd,heat:S.heat,view};
+}
+function save(){try{localStorage.setItem('hvv-netzbau-v1',JSON.stringify(state()))}catch(e){}}
+function changed(){ver++;reindex();lastH=-1;save()}
+
+// ---------- Geometrie ----------
+function pairs(){const m={};S.ln.forEach(L=>{if(!L.on)return;for(let k=0;k<L.s.length-1;k++){const key=pk(L.s[k],L.s[k+1]);(m[key]=m[key]||[]).includes(L.id)||m[key].push(L.id)}});return m}
+let PL={},plv=-1;
+function geom(a,b){
+  const A1=S.st[S.ix[a]],B1=S.st[S.ix[b]],rev=a>b,p=rev?B1:A1,q=rev?A1:B1;
+  const dx=q.sx-p.sx,dy=q.sy-p.sy,m=Math.min(Math.abs(dx),Math.abs(dy));
+  const M={sx:p.sx+Math.sign(dx)*m,sy:p.sy+Math.sign(dy)*m},l=Math.hypot(dx,dy)||1;
+  const pts=[p,M,q];if(rev)pts.reverse();
+  return {pts,nx:-dy/l,ny:dx/l};
+}
+const toS=(x,y)=>[(x-view.x)*view.z+W/2,(y-view.y)*view.z+H/2];
+const toW=(x,y)=>[(x-W/2)/view.z+view.x,(y-H/2)/view.z+view.y];
+function offs(L,a,b){const ls=PL[pk(a,b)]||[L.id],i=ls.indexOf(L.id),g=Math.max(3.5,Math.min(7,view.z*.12));return (i-(ls.length-1)/2)*g}
+function segPath(L,a,b,extra){
+  const g=geom(a,b),o=offs(L,a,b)+(extra||0);
+  return g.pts.map(p=>{const s=toS(p.sx,p.sy);return [s[0]+g.nx*o,s[1]+g.ny*o]});
+}
+function along(pts,f){
+  const ls=[];let T=0;for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);ls.push(l);T+=l}
+  let d=f*T;for(let i=0;i<ls.length;i++){if(d<=ls[i]||i===ls.length-1){const u=ls[i]?Math.min(1,d/ls[i]):0;return [pts[i][0]+(pts[i+1][0]-pts[i][0])*u,pts[i][1]+(pts[i+1][1]-pts[i][1])*u]}d-=ls[i]}
+  return pts[0];
+}
+function heatC(r){
+  const st=[[0,[46,158,79]],[.6,[46,158,79]],[.85,[242,194,0]],[1.05,[226,0,26]],[1.4,[120,0,18]]];
+  if(r>=1.4)return 'rgb(120,0,18)';
+  for(let i=1;i<st.length;i++)if(r<=st[i][0]){const [a0,c0]=st[i-1],[a1,c1]=st[i],u=(r-a0)/(a1-a0);return `rgb(${c0.map((c,j)=>Math.round(c+(c1[j]-c)*u)).join(',')})`}
+}
+
+// ---------- Zeichnen ----------
+function draw(){
+  if(plv!==ver){PL=pairs();plv=ver}
+  const css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--bg').trim()||'#fff',ink=css.getPropertyValue('--ink').trim()||'#000',mut=css.getPropertyValue('--mut').trim();
+  cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle=getComputedStyle(document.body).backgroundColor;cx.fillRect(0,0,W,H);
+  const lw=Math.max(3,Math.min(6,view.z*.11));
+  cx.lineJoin=cx.lineCap='round';
+  // Elbe angedeutet
+  cx.strokeStyle='rgba(0,140,220,.12)';cx.lineWidth=Math.max(10,view.z*.9);cx.beginPath();
+  [[-30,6.5],[-14,3.5],[-6,1.8],[-2.5,1.6],[0,2.2],[2.5,3.6],[6,3.4],[14,6.5],[24,7]].forEach(([x,y],i)=>{const s=toS(...schem(x,y));i?cx.lineTo(...s):cx.moveTo(...s)});cx.stroke();
+  // stillgelegte Linien
+  S.ln.forEach(L=>{if(L.on)return;cx.setLineDash([6,6]);cx.strokeStyle=mut;cx.lineWidth=2;
+    for(let k=0;k<L.s.length-1;k++){const p=segPath(L,L.s[k],L.s[k+1]);cx.beginPath();p.forEach((q,i)=>i?cx.lineTo(...q):cx.moveTo(...q));cx.stroke()}cx.setLineDash([])});
+  // Linien
+  S.ln.forEach(L=>{if(!L.on)return;cx.lineWidth=lw;
+    for(let k=0;k<L.s.length-1;k++){
+      const p=segPath(L,L.s[k],L.s[k+1]);
+      cx.strokeStyle=S.heat?(L._r?heatC(L._r[k]):mut):L.c;
+      if(S.heat&&!L._r)cx.globalAlpha=.35;
+      cx.beginPath();p.forEach((q,i)=>i?cx.lineTo(...q):cx.moveTo(...q));cx.stroke();cx.globalAlpha=1;
+    }});
+  // Bau-Vorschau
+  if(build&&build.path.length){cx.setLineDash([8,6]);cx.strokeStyle=ink;cx.lineWidth=3;cx.beginPath();
+    build.path.forEach((id,i)=>{const s=S.st[S.ix[id]],q=toS(s.sx,s.sy);i?cx.lineTo(...q):cx.moveTo(...q)});cx.stroke();cx.setLineDash([])}
+  // Stationen
+  const cnt={};S.ln.forEach(L=>{if(L.on)new Set(L.s).forEach(id=>cnt[id]=(cnt[id]||0)+1)});
+  cx.font='600 13px Barlow,system-ui,sans-serif';cx.textBaseline='middle';
+  const boxes=[],order=[...S.st].sort((a,b)=>(cnt[b.id]||0)-(cnt[a.id]||0)||(b.p+b.j)-(a.p+a.j));
+  order.forEach(s=>{
+    const c=cnt[s.id]||0;if(!c&&!s.c&&!(build&&build.path.includes(s.id)))return;
+    const [x,y]=toS(s.sx,s.sy);if(x<-80||y<-30||x>W+80||y>H+30)return;
+    const big=c>=2,r=big?Math.max(5,lw*1.3):Math.max(3.2,lw*.8);
+    cx.fillStyle='#fff';cx.strokeStyle=sel===s.id?'#e2001a':'#15191e';cx.lineWidth=sel===s.id?3.5:big?2.2:1.6;
+    cx.beginPath();cx.arc(x,y,r,0,7);cx.fill();cx.stroke();
+    if(view.z>=34||big&&view.z>=16||s.p+s.j>=40){
+      const tw=cx.measureText(s.n).width,bx=[x+r+4,y-r-11,x+r+8+tw,y-r+5];
+      if(boxes.some(q=>bx[0]<q[2]&&bx[2]>q[0]&&bx[1]<q[3]&&bx[3]>q[1]))return;boxes.push(bx);
+      cx.lineWidth=4;cx.strokeStyle=bg;cx.strokeText(s.n,x+r+4,y-r-3);cx.fillStyle=ink;cx.fillText(s.n,x+r+4,y-r-3)}
+  });
+  // Züge
+  const t=S.t;
+  S.ln.forEach(L=>{
+    if(!L.on||!L._h||!L._T)return;const T=L._T,tot=T[T.length-1],h=L._h,n=L.s.length;
+    for(let dep=Math.ceil((t-tot)/h)*h;dep<=t;dep+=h){
+      if(dep<240)continue;const e=t-dep;
+      for(const dir of[1,-1]){
+        const ee=dir>0?e:tot-e;let k=0;while(k<n-2&&T[k+1]<ee)k++;
+        const f=Math.max(0,Math.min(1,(ee-T[k])/(T[k+1]-T[k]||1)));
+        const p=along(segPath(L,L.s[k],L.s[k+1],dir*lw*.55),f);
+        cx.fillStyle=L.c;cx.strokeStyle='#fff';cx.lineWidth=1.5;cx.beginPath();cx.arc(p[0],p[1],Math.max(3.5,lw*.85),0,7);cx.fill();cx.stroke();
+      }
+    }
+  });
+}
+
+// ---------- Simulation & Uhr ----------
+function tick(){
+  const h=Math.floor(S.t/60)%24;
+  if(h!==lastH){lastH=h;S.res=compute(h);if(tab!=='lines'||!document.activeElement?.matches?.('#body input'))panel()}
+  const mm=Math.floor(S.t%60),days=['So','Mo','Di','Mi','Do','Fr','Sa'];
+  $('clk').textContent=`${days[S.day%7]} ${String(h).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+  $('phase').textContent=h<4?'Betriebsruhe':hvz(h)?'Hauptverkehrszeit':'Normalverkehr';
+}
+let last=performance.now(),sv=0;
+function loop(now){
+  const dt=Math.min(.25,(now-last)/1000);last=now;
+  S.t+=dt*S.spd;if(S.t>=1440){S.t-=1440;S.day++}
+  tick();draw();
+  if((sv+=dt)>5){sv=0;save()}
+  requestAnimationFrame(loop);
+}
+
+// ---------- Panel ----------
+const TABS=[['lines','Linien'],['build','Bauen'],['stats','Statistik'],['st','Station']];
+const fmt=n=>Math.round(n).toLocaleString('de-DE');
+const eur=n=>n>=1000?(n/1000).toLocaleString('de-DE',{maximumFractionDigits:1})+' Mrd. €':Math.round(n)+' Mio. €';
+const badge=L=>`<span class="bd ${L.t}" style="background:${L.c}${L.c==='#f5c800'?';color:#15191e':''}">${esc(L.lb||L.id)}</span>`;
+function panel(){
+  $('tabs').innerHTML=TABS.filter(t=>t[0]!=='st'||sel).map(([k,n])=>`<button data-a="tab" data-v="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')+`<button class="fold" data-a="fold" aria-label="Panel ein- oder ausklappen">${$('pan').classList.contains('min')?'▴':'▾'}</button>`;
+  const r=S.res,b=$('body');
+  if(tab==='lines'){
+    b.innerHTML=S.ln.map(L=>{const a=S.st[S.ix[L.s[0]]],z=S.st[S.ix[L.s[L.s.length-1]]];
+      const mx=L._r?Math.max(...L._r):0;
+      return `<div class="row ${L.on?'':'off'}">${badge(L)}<div class="ends">${a===z?'Ring über '+esc(a.n):esc(a.n)+' – '+esc(z.n)}<small>${L.on?(L._r?`max. Auslastung ${Math.round(mx*100)} %`:'gerade kein Betrieb'):'stillgelegt'}${L.art?' · '+ART[L.art][0]:''}</small></div>
+      <div class="tk">HVZ<button data-a="h" data-l="${L.id}" data-i="0" data-d="-1" aria-label="Takt verkürzen">−</button><span>${L.h[0]} min</span><button data-a="h" data-l="${L.id}" data-i="0" data-d="1" aria-label="Takt verlängern">+</button></div>
+      <div class="tk">sonst<button data-a="h" data-l="${L.id}" data-i="1" data-d="-1" aria-label="Takt verkürzen">−</button><span>${L.h[1]} min</span><button data-a="h" data-l="${L.id}" data-i="1" data-d="1" aria-label="Takt verlängern">+</button></div>
+      <button data-a="on" data-l="${L.id}">${L.on?'Stilllegen':'Reaktivieren'}</button>${L.c2?`<button data-a="del" data-l="${L.id}">Löschen</button>`:''}</div>`}).join('')+
+      `<p class="note">Vereinfachtes Netz, Stand 2026. Einwohner- und Arbeitsplatzzahlen sind geschätzt und werden später durch echte Daten ersetzt.</p>`;
+  }else if(tab==='build'){
+    if(layout){b.innerHTML=`<h3>Netzplan gestalten</h3><p>Ziehe Stationen mit dem Finger an eine neue Stelle. Sie rasten im Raster ein, und die Linien folgen im 45°-Stil.</p><div class="btns"><button class="on" data-a="layout">Fertig</button><button data-a="lreset">Automatisches Layout</button></div>`;}
+    else if(!build){b.innerHTML=`<h3>Neue Linie zeichnen</h3><p>Tippe Stationen nacheinander an. Tippst du auf eine freie Stelle, entsteht dort eine neue Station. Strecken, auf denen schon Gleise liegen, kosten nichts.</p><div class="btns"><button class="on" data-a="bstart" data-v="U">Neue U-Bahn</button><button class="on" data-a="bstart" data-v="S">Neue S-Bahn</button><button data-a="layout">Netzplan gestalten</button></div>`;}
+    else{
+      const c=buildCost();
+      b.innerHTML=`<h3>Neue ${build.t}-Bahn-Linie</h3><div class="btns">${Object.entries(ART).map(([k,v])=>`<button data-a="bart" data-v="${k}" class="${build.art===k?'on':''}">${v[0]}</button>`).join('')}</div>
+      <div class="path">${build.path.length?build.path.map(id=>esc(S.st[S.ix[id]].n)).join(' → '):'Noch keine Station gewählt.'}</div>
+      <div class="kpi"><div><b>${c.km.toLocaleString('de-DE',{maximumFractionDigits:1})} km</b><small>neue Strecke</small></div><div><b>${eur(c.eur)}</b><small>Baukosten, grob geschätzt</small></div></div>
+      <div class="btns"><button data-a="bundo">Letzte entfernen</button><button data-a="bcancel">Abbrechen</button><button class="on" data-a="bdone" ${build.path.length<2?'disabled':''}>Linie eröffnen</button></div>`;
+    }
+  }else if(tab==='stats'){
+    if(!r){b.innerHTML='';return}
+    const top=[...r.segs].sort((x,y)=>y.r-x.r).slice(0,6);
+    b.innerHTML=`<div class="kpi"><div><b>${fmt(r.tot)}</b><small>Fahrten pro Stunde</small></div><div><b>${r.all?Math.round(r.tot/r.all*100):0} %</b><small>ÖPNV-Anteil</small></div>
+      <div><b>${fmt(r.rev)} €</b><small>Einnahmen pro Stunde</small></div><div><b>${r.cost?Math.round(r.rev/r.cost*100):0} %</b><small>Kostendeckung</small></div></div>
+      <h3>Vollste Abschnitte</h3>${top.map(s=>`<div class="bar">${badge(s.L)}<span><i style="width:${Math.min(100,s.r*100/1.4)}%;background:${heatC(s.r)}"></i><small>${esc(S.st[S.ix[s.L.s[s.k]]].n)} – ${esc(S.st[S.ix[s.L.s[s.k+1]]].n)}</small></span><em>${Math.round(s.r*100)} %</em></div>`).join('')||'<p>Gerade fahren keine Züge.</p>'}
+      <h3>Fahrgast-Stimmen</h3>${voices(r).map(q=>`<div class="q">${q}</div>`).join('')||'<div class="q">Alles ruhig im Netz.</div>'}
+      <p class="note">Einnahmen über einen Durchschnittspreis von ${FARE.toLocaleString('de-DE')} € pro Fahrt, Betriebskosten pro Zugkilometer. Das echte Tarifzonensystem kommt später.</p>`;
+  }else if(tab==='st'&&sel){
+    const i=S.ix[sel],s=S.st[i];if(!s){tab='lines';return panel()}
+    const ls=S.ln.filter(L=>L.s.includes(s.id)),tj=r?r.tJ[i]:Infinity,cj=r?r.cJ[i]:0,mx=Math.max(tj===Infinity?0:tj,cj,1);
+    b.innerHTML=`${s.c?`<input type="text" id="stName" value="${esc(s.n)}" aria-label="Stationsname">`:`<h3 style="margin-top:0">${esc(s.n)}</h3>`}
+      <div class="btns">${ls.map(badge).join('')||'Keine Linie'}</div>
+      <div class="kpi"><div><b>${fmt(s.p*1000)}</b><small>Einwohner im Umkreis</small></div><div><b>${fmt(s.j*1000)}</b><small>Arbeitsplätze</small></div>
+      <div><b>${r?fmt(r.board[i]):'–'}</b><small>Ein- und Umsteiger pro Stunde</small></div><div><b>${ls.length}</b><small>Linien</small></div></div>
+      ${sel!=='jfs'?`<h3>Reisezeit zum Jungfernstieg</h3>
+      <div class="bar"><span>Bahn</span><span><i style="width:${tj===Infinity?0:tj/mx*100}%;background:var(--acc)"></i></span><em>${tj===Infinity?'–':Math.round(tj)+' min'}</em></div>
+      <div class="bar"><span>Auto</span><span><i style="width:${cj/mx*100}%;background:var(--mut)"></i></span><em>${Math.round(cj)} min</em></div>`:''}
+      ${s.c&&!ls.length?`<div class="btns"><button data-a="sdel">Station entfernen</button></div>`:''}`;
+  }
+}
+function voices(r){
+  const q=[],N=id=>esc(S.st[S.ix[id]].n);
+  [...r.segs].sort((x,y)=>y.r-x.r).forEach(s=>{if(q.length>=3)return;
+    if(s.r>1.05)q.push(`„In der ${esc(s.L.lb||s.L.id)} zwischen ${N(s.L.s[s.k])} und ${N(s.L.s[s.k+1])} komm ich nicht mehr rein!“ <small>${Math.round(s.r*100)} % Auslastung</small>`);
+    else if(s.r>.85)q.push(`„Ganz schön kuschelig in der ${esc(s.L.lb||s.L.id)} Richtung ${N(s.L.s[s.k+1])}.“`)});
+  Object.entries(r.dens).forEach(([k,v])=>{if(v>40){const [a,b]=k.split('|');q.push(`Stellwerk: ${Math.round(v)} Züge pro Stunde zwischen ${N(a)} und ${N(b)}. Die Zugfolge liegt damit unter 90 Sekunden.`)}});
+  S.st.forEach((s,i)=>{if(q.length<7&&s.p>=20&&r.tJ[i]>r.cJ[i]*1.25&&r.tJ[i]<Infinity)q.push(`„Von ${esc(s.n)} in die City bin ich mit dem Auto viel schneller.“`)});
+  S.ln.forEach(L=>{if(L._r&&hvz(r.h)&&Math.max(...L._r)<.2)q.push(`„Leere Züge auf der ${esc(L.lb||L.id)}. Lohnt sich der Takt?“`)});
+  return q.slice(0,7);
+}
+function buildCost(){
+  const tracks=new Set();S.ln.forEach(L=>{for(let k=0;k<L.s.length-1;k++)tracks.add(pk(L.s[k],L.s[k+1]))});
+  const [,pkm,pst]=ART[build.art];let d=0,e=0;
+  for(let k=0;k<build.path.length-1;k++){const a=build.path[k],b=build.path[k+1];if(tracks.has(pk(a,b)))continue;const x=km(S.st[S.ix[a]],S.st[S.ix[b]]);d+=x;e+=x*pkm}
+  build.path.forEach(id=>{if(S.st[S.ix[id]].c&&!S.ln.some(L=>L.s.includes(id)))e+=pst});
+  return {km:d,eur:e};
+}
+function newId(t){for(let i=t==='U'?5:4;;i++){const id=t+i;if(!S.ln.some(L=>L.id===id))return id}}
+function cleanup(){const used=new Set();S.ln.forEach(L=>L.s.forEach(id=>used.add(id)));if(build)build.path.forEach(id=>used.add(id));
+  S.st=S.st.filter(s=>!s.c||used.has(s.id)||s.id===sel);reindex()}
+$('pan').addEventListener('click',e=>{
+  const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a,L=S.ln.find(x=>x.id===el.dataset.l);
+  if(a==='tab')tab=el.dataset.v;
+  else if(a==='fold')$('pan').classList.toggle('min');
+  else if(a==='h'){const i=+el.dataset.i,steps=[2,2.5,3,4,5,6,7.5,10,12,15,20,30,60];let j=steps.indexOf(L.h[i]);if(j<0)j=6;L.h[i]=steps[Math.max(0,Math.min(steps.length-1,j+ +el.dataset.d))];changed()}
+  else if(a==='on'){L.on=!L.on;changed()}
+  else if(a==='del'){S.ln=S.ln.filter(x=>x!==L);cleanup();changed()}
+  else if(a==='bstart'){build={t:el.dataset.v,art:el.dataset.v==='U'?'tunnel':'eben',path:[]};sel=null}
+  else if(a==='bart')build.art=el.dataset.v;
+  else if(a==='bundo'){build.path.pop();cleanup()}
+  else if(a==='bcancel'){build=null;cleanup()}
+  else if(a==='bdone'){const id=newId(build.t),n=S.ln.filter(x=>x.c2).length;
+    S.ln.push({id,c:PAL[n%PAL.length],t:build.t,h:build.t==='U'?[5,10]:[10,20],s:[...build.path],on:true,c2:1,art:build.art});build=null;tab='lines';changed()}
+  else if(a==='layout'){layout=!layout;build=null}
+  else if(a==='lreset'){pos={};S.st.forEach(s=>{if(!s.c){const q=schem(s.x,s.y);s.sx=q[0];s.sy=q[1]}});changed()}
+  else if(a==='sdel'){const id=sel;sel=null;tab='build';S.st=S.st.filter(s=>s.id!==id);changed()}
+  hint();panel();
+});
+$('pan').addEventListener('input',e=>{if(e.target.id==='stName'){const s=S.st[S.ix[sel]];if(s){s.n=e.target.value.slice(0,40)||'Station';save()}}});
+function hint(){const h=$('hint');h.style.display=build||layout?'block':'none';
+  h.textContent=layout?'Gestalten: Station antippen und ziehen':build?`Neue ${build.t}-Bahn: Tippe Stationen an oder auf eine freie Stelle`:''}
+
+// ---------- Bedienung ----------
+const pts=new Map();let gest=null,drag=null;
+function hit(x,y){let b=null,bd=20;S.st.forEach(s=>{const [sx,sy]=toS(s.sx,s.sy),d=Math.hypot(sx-x,sy-y);if(d<bd){bd=d;b=s}});return b}
+const rect=()=>cv.getBoundingClientRect();
+cv.addEventListener('pointerdown',e=>{
+  cv.setPointerCapture(e.pointerId);const r=rect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  pts.set(e.pointerId,[x,y]);
+  if(pts.size===1){gest={x,y,t:performance.now(),moved:false,vx:view.x,vy:view.y};
+    if(layout){const s=hit(x,y);if(s)drag=s}}
+  else{drag=null;const [a,b]=[...pts.values()];gest={pinch:Math.hypot(a[0]-b[0],a[1]-b[1]),z:view.z,moved:true}}
+});
+cv.addEventListener('pointermove',e=>{
+  if(!pts.has(e.pointerId))return;const r=rect(),x=e.clientX-r.left,y=e.clientY-r.top;pts.set(e.pointerId,[x,y]);
+  if(!gest)return;
+  if(pts.size>=2&&gest.pinch){const [a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];zoomAt(m[0],m[1],gest.z*d/gest.pinch/view.z);return}
+  if(Math.hypot(x-gest.x,y-gest.y)>6)gest.moved=true;
+  if(drag){const w=toW(x,y);drag.sx=snap(w[0]);drag.sy=snap(w[1]);if(!drag.c)pos[drag.id]=[drag.sx,drag.sy];return}
+  if(gest.moved&&!gest.pinch){view.x=gest.vx-(x-gest.x)/view.z;view.y=gest.vy-(y-gest.y)/view.z}
+});
+function up(e){
+  if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);
+  if(drag){drag=null;changed();gest=null;return}
+  if(gest&&!gest.moved&&!gest.pinch&&performance.now()-gest.t<500)tap(gest.x,gest.y);
+  if(pts.size===0)gest=null;else{const [p]=[...pts.values()];gest={x:p[0],y:p[1],t:0,moved:true,vx:view.x,vy:view.y}}
+}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=rect();zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*.0015))},{passive:false});
+function zoomAt(x,y,f){const w=toW(x,y);view.z=Math.max(6,Math.min(160,view.z*f));const w2=toW(x,y);view.x+=w[0]-w2[0];view.y+=w[1]-w2[1]}
+function tap(x,y){
+  const s=hit(x,y);
+  if(build){
+    if(s){if(build.path[build.path.length-1]!==s.id)build.path.push(s.id)}
+    else{const w=toW(x,y),sx=snap(w[0]),sy=snap(w[1]),[rx,ry]=unschem(sx,sy);let p=0,j=0;
+      S.st.forEach(o=>{if(o.c)return;const f=Math.exp(-((Math.hypot(o.x-rx,o.y-ry)/1.5)**2));p+=o.p*f;j+=o.j*f});
+      let n=1;while(S.st.some(o=>o.id==='c'+n))n++;
+      const st={id:'c'+n,n:'Neue Station '+n,x:rx,y:ry,sx,sy,p:Math.round(Math.max(2,p*.6)),j:Math.round(Math.max(.5,j*.5)),c:1};
+      S.st.push(st);reindex();build.path.push(st.id)}
+    panel();return}
+  if(layout)return;
+  sel=s?s.id:null;if(s)tab='st';else if(tab==='st')tab='lines';
+  $('pan').classList.remove('min');panel();
+}
+document.querySelector('.zoom').addEventListener('click',e=>{const z=e.target.closest('[data-z]');if(!z)return;const v=+z.dataset.z;if(v)zoomAt(W/2,H/2,v>0?1.4:1/1.4);else fit()});
+function fit(){let a=1e9,b=1e9,c=-1e9,d=-1e9;S.st.forEach(s=>{a=Math.min(a,s.sx);b=Math.min(b,s.sy);c=Math.max(c,s.sx);d=Math.max(d,s.sy)});
+  view={x:(a+c)/2,y:(b+d)/2,z:Math.min(W/(c-a+2),H/(d-b+2))}}
+const SP=[[0,'‖','Pause'],[1,'1×','Normal'],[5,'5×','Schnell'],[30,'30×','Sehr schnell']];
+function spd(){$('spd').innerHTML=SP.map(([v,l,n])=>`<button data-s="${v}" aria-label="${n}" class="${S.spd===v?'on':''}">${l}</button>`).join('')}
+$('spd').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){S.spd=+b.dataset.s;spd();save()}});
+$('heat').addEventListener('click',()=>{S.heat=!S.heat;$('heat').classList.toggle('on',S.heat);save()});
+function resize(){const r=$('map').getBoundingClientRect();DPR=window.devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR}
+new ResizeObserver(resize).observe($('map'));
+
+function start(d){
+  let saved=null;try{saved=JSON.parse(localStorage.getItem('hvv-netzbau-v1')||'null')}catch(e){}
+  setup(d&&d.custom?d:saved||{});resize();
+  if(!(d&&d.view)&&!(saved&&saved.view))view={x:-0.5,y:-1,z:Math.max(24,Math.min(W,H)/9)};
+  $('heat').classList.toggle('on',S.heat);spd();hint();panel();
+  window.claude?.hot?.snapshot?.(()=>state());
+  requestAnimationFrame(t=>{last=t;loop(t)});
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
