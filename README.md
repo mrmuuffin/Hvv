@@ -5,7 +5,7 @@ Ein Bahnspiel auf der echten Hamburg-Karte: Die U- und S-Bahn-Gleise kommen aus 
 ## Online stellen (GitHub Pages)
 
 1. Lege auf github.com ein neues Repository an, z. B. `hvv-netzbau`.
-2. Entpacke die ZIP-Datei und lade **alle Dateien und den Ordner `js`** über „Add file → Upload files“ hoch. Wichtig: `index.html` muss direkt im Hauptverzeichnis liegen, nicht in einem Unterordner.
+2. Entpacke die ZIP-Datei und lade **alle Dateien und alle `.js`-Dateien** über „Add file → Upload files“ hoch. Wichtig: `index.html` muss direkt im Hauptverzeichnis liegen, nicht in einem Unterordner.
 3. Öffne im Repository **Settings → Pages**. Wähle bei „Branch“ `main` und `/ (root)` und klicke auf **Save**.
 4. Nach ein bis zwei Minuten läuft das Spiel unter `https://DEIN-NAME.github.io/hvv-netzbau/`.
 5. Auf dem Handy kannst du es über „Zum Home-Bildschirm“ wie eine App ablegen.
@@ -16,10 +16,10 @@ Der erste Start dauert etwas länger, weil das Gleisnetz aus OpenStreetMap gelad
 
 - `index.html` – Kartenansicht (Startseite)
 - `netzplan.html` – schematischer Netzplan aus dem ersten Prototyp (noch nicht mit der Karte verknüpft)
-- `js/sim.js` – Fahrwege, Blocksignale, Zugphysik
-- `js/net.js` – Import aus OpenStreetMap, Ersatznetz, Speicher
-- `js/main.js` – Karte, Bedienung, Gleisbau
-- `js/geo.js` – Umrechnung zwischen Kartenkoordinaten und Metern
+- `sim.js` – Fahrwege, Blocksignale, Zugphysik
+- `net.js` – Import aus OpenStreetMap, Ersatznetz, Speicher
+- `main.js` – Karte, Bedienung, Gleisbau
+- `geo.js` – Umrechnung zwischen Kartenkoordinaten und Metern
 
 ## Bedienung
 
